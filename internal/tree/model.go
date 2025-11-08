@@ -35,16 +35,14 @@ func NewTreeModel(root *TreeNode, width, height int) TreeModel {
 	// Set initial expand state: first 3 levels expanded (root, Users, schovi)
 	expandFirstThreeLevels(root)
 
-	// Calculate initial visible nodes
+	// Calculate initial visible nodes (root is already filtered out by GetVisibleNodes)
 	model.visibleNodes = GetVisibleNodes(root)
-
-	// Skip root node in initial selection if it's empty
-	if len(model.visibleNodes) > 0 && model.visibleNodes[0].Depth == 0 && model.visibleNodes[0].Name == "" {
-		model.selectedIndex = 1
-	}
 
 	// Update viewport content
 	model.updateViewportContent()
+
+	// Ensure the selected node is visible in the viewport
+	model.ensureSelectionVisible()
 
 	return model
 }
@@ -174,13 +172,6 @@ func (m *TreeModel) moveSelectionDown() {
 func (m *TreeModel) moveSelectionUp() {
 	if m.selectedIndex > 0 {
 		m.selectedIndex--
-
-		// Skip root node if it's empty
-		if m.selectedIndex == 0 && len(m.visibleNodes) > 0 {
-			if m.visibleNodes[0].Depth == 0 && m.visibleNodes[0].Name == "" {
-				m.selectedIndex = 1 // Stay at first real node
-			}
-		}
 	}
 }
 
@@ -247,12 +238,6 @@ func (m *TreeModel) toggleExpanded() {
 // jumpToTop moves selection to the first visible node
 func (m *TreeModel) jumpToTop() {
 	m.selectedIndex = 0
-
-	// Skip root node if it's empty
-	if len(m.visibleNodes) > 0 && m.visibleNodes[0].Depth == 0 && m.visibleNodes[0].Name == "" {
-		m.selectedIndex = 1
-	}
-
 	m.ensureSelectionVisible()
 }
 

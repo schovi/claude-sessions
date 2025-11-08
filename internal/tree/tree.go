@@ -148,20 +148,26 @@ func aggregateSessionCounts(node *TreeNode) int {
 }
 
 // GetVisibleNodes returns a flattened list of nodes that should be visible based on expansion state
+// Skips the root node if it's empty (depth 0 with empty name)
 func GetVisibleNodes(root *TreeNode) []*TreeNode {
 	visibleNodes := []*TreeNode{}
-	collectVisibleNodes(root, &visibleNodes)
+	collectVisibleNodes(root, &visibleNodes, true)
 	return visibleNodes
 }
 
 // collectVisibleNodes recursively collects nodes that should be visible
-func collectVisibleNodes(node *TreeNode, visibleNodes *[]*TreeNode) {
-	*visibleNodes = append(*visibleNodes, node)
+func collectVisibleNodes(node *TreeNode, visibleNodes *[]*TreeNode, isRoot bool) {
+	// Skip the root node if it's empty (depth 0 with empty name)
+	skipNode := isRoot && node.Depth == 0 && node.Name == ""
 
-	// Only traverse children if node is expanded
-	if node.IsExpanded {
+	if !skipNode {
+		*visibleNodes = append(*visibleNodes, node)
+	}
+
+	// Only traverse children if node is expanded (or if this is the root we're skipping)
+	if node.IsExpanded || skipNode {
 		for _, child := range node.Children {
-			collectVisibleNodes(child, visibleNodes)
+			collectVisibleNodes(child, visibleNodes, false)
 		}
 	}
 }

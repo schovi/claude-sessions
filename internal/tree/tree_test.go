@@ -165,28 +165,32 @@ func TestGetVisibleNodes(t *testing.T) {
 
 	root := BuildTree(projects)
 
-	// Initially all nodes collapsed
+	// Initially all nodes collapsed, but root's children are always shown
+	// (root is filtered out, but we always traverse its children)
 	visibleNodes := GetVisibleNodes(root)
-	if len(visibleNodes) != 1 {
-		t.Errorf("Expected 1 visible node (root) when all collapsed, got %d", len(visibleNodes))
+	expectedCount := len(root.Children)
+	if len(visibleNodes) != expectedCount {
+		t.Errorf("Expected %d visible nodes (root's children) when all collapsed, got %d", expectedCount, len(visibleNodes))
 	}
 
-	// Expand root
-	root.IsExpanded = true
-	visibleNodes = GetVisibleNodes(root)
+	// Expand first child (Users)
+	if len(root.Children) > 0 {
+		root.Children[0].IsExpanded = true
+		visibleNodes = GetVisibleNodes(root)
 
-	// Should see root + its children
-	expectedCount := 1 + len(root.Children)
-	if len(visibleNodes) != expectedCount {
-		t.Errorf("Expected %d visible nodes after expanding root, got %d", expectedCount, len(visibleNodes))
+		// Should see root's children + Users' children
+		expectedCount = len(root.Children) + len(root.Children[0].Children)
+		if len(visibleNodes) != expectedCount {
+			t.Errorf("Expected %d visible nodes after expanding Users, got %d", expectedCount, len(visibleNodes))
+		}
 	}
 
 	// Expand all nodes to verify full tree traversal
 	expandAll(root)
 	visibleNodes = GetVisibleNodes(root)
 
-	// Count should include all nodes in the tree
-	totalNodes := countAllNodes(root)
+	// Count should include all nodes except the root (which is filtered out)
+	totalNodes := countAllNodes(root) - 1 // Subtract 1 for the root
 	if len(visibleNodes) != totalNodes {
 		t.Errorf("Expected %d visible nodes when all expanded, got %d", totalNodes, len(visibleNodes))
 	}
