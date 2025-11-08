@@ -33,18 +33,44 @@ func TestDecodeProjectPath(t *testing.T) {
 	tests := []struct {
 		encoded  string
 		expected string
+		note     string
 	}{
-		{"-Users-schovi-project", "/Users/schovi/project"},
-		{"-home-user-my--project", "/home/user/my-project"}, // Double dash preserves dash in name
-		{"-Users-test", "/Users/test"},
-		{"Users-test", "/Users/test"}, // Without leading dash
-		{"-Users--schovi--project", "/Users-schovi-project"}, // Multiple double dashes
+		{
+			encoded:  "-Users-schovi-project",
+			expected: "/Users/schovi/project",
+			note:     "Simple path with slashes only",
+		},
+		{
+			encoded:  "-home-user-my--project",
+			expected: "/home/user/my/.project",
+			note:     "Double dash decodes to /.  (slash + dot prefix)",
+		},
+		{
+			encoded:  "-Users-test",
+			expected: "/Users/test",
+			note:     "Two-segment path",
+		},
+		{
+			encoded:  "Users-test",
+			expected: "/Users/test",
+			note:     "Without leading dash",
+		},
+		{
+			encoded:  "-Users--schovi--project",
+			expected: "/Users/.schovi/.project",
+			note:     "Multiple double dashes decode to /. each",
+		},
+		{
+			encoded:  "-Users-schovi--config",
+			expected: "/Users/schovi/.config",
+			note:     "Dot prefix (hidden directory)",
+		},
 	}
 
 	for _, tt := range tests {
 		result := DecodeProjectPath(tt.encoded)
 		if result != tt.expected {
-			t.Errorf("DecodeProjectPath(%q) = %q, want %q", tt.encoded, result, tt.expected)
+			t.Errorf("DecodeProjectPath(%q) = %q, want %q (%s)", tt.encoded, result, tt.expected, tt.note)
 		}
 	}
 }

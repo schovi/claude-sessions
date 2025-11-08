@@ -32,11 +32,16 @@ func NewTreeModel(root *TreeNode, width, height int) TreeModel {
 		focused:       true,
 	}
 
-	// Set initial expand state: first 2 levels expanded
-	expandFirstTwoLevels(root)
+	// Set initial expand state: first 3 levels expanded (root, Users, schovi)
+	expandFirstThreeLevels(root)
 
 	// Calculate initial visible nodes
 	model.visibleNodes = GetVisibleNodes(root)
+
+	// Skip root node in initial selection if it's empty
+	if len(model.visibleNodes) > 0 && model.visibleNodes[0].Depth == 0 && model.visibleNodes[0].Name == "" {
+		model.selectedIndex = 1
+	}
 
 	// Update viewport content
 	model.updateViewportContent()
@@ -169,6 +174,13 @@ func (m *TreeModel) moveSelectionDown() {
 func (m *TreeModel) moveSelectionUp() {
 	if m.selectedIndex > 0 {
 		m.selectedIndex--
+
+		// Skip root node if it's empty
+		if m.selectedIndex == 0 && len(m.visibleNodes) > 0 {
+			if m.visibleNodes[0].Depth == 0 && m.visibleNodes[0].Name == "" {
+				m.selectedIndex = 1 // Stay at first real node
+			}
+		}
 	}
 }
 
@@ -235,6 +247,12 @@ func (m *TreeModel) toggleExpanded() {
 // jumpToTop moves selection to the first visible node
 func (m *TreeModel) jumpToTop() {
 	m.selectedIndex = 0
+
+	// Skip root node if it's empty
+	if len(m.visibleNodes) > 0 && m.visibleNodes[0].Depth == 0 && m.visibleNodes[0].Name == "" {
+		m.selectedIndex = 1
+	}
+
 	m.ensureSelectionVisible()
 }
 
@@ -332,12 +350,12 @@ func (m *TreeModel) updateViewportContent() {
 	m.viewport.SetContent(content)
 }
 
-// expandFirstTwoLevels recursively expands the first two levels of the tree
-func expandFirstTwoLevels(node *TreeNode) {
-	if node.Depth < 2 {
+// expandFirstThreeLevels recursively expands the first three levels of the tree
+func expandFirstThreeLevels(node *TreeNode) {
+	if node.Depth < 3 {
 		node.IsExpanded = true
 		for _, child := range node.Children {
-			expandFirstTwoLevels(child)
+			expandFirstThreeLevels(child)
 		}
 	}
 }

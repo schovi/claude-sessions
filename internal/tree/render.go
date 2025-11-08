@@ -87,7 +87,8 @@ func RenderNode(node *TreeNode, isSelected bool, maxWidth int) string {
 		ancestors := getAncestors(node)
 
 		// Build indentation
-		for i := 1; i < len(ancestors); i++ {
+		// Loop through ancestors EXCLUDING the current node (hence len(ancestors)-1)
+		for i := 1; i < len(ancestors)-1; i++ {
 			ancestor := ancestors[i]
 			isAncestorLast := isLastChildOfParent(ancestor)
 
@@ -165,7 +166,8 @@ func RenderNode(node *TreeNode, isSelected bool, maxWidth int) string {
 		ancestors := getAncestors(node)
 
 		// Build indentation with styles
-		for i := 1; i < len(ancestors); i++ {
+		// Loop through ancestors EXCLUDING the current node (hence len(ancestors)-1)
+		for i := 1; i < len(ancestors)-1; i++ {
 			ancestor := ancestors[i]
 			isAncestorLast := isLastChildOfParent(ancestor)
 

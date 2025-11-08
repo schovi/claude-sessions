@@ -19,38 +19,38 @@ func TestTreeModel_KeyboardNavigation(t *testing.T) {
 	root := BuildTree(projects)
 	model := NewTreeModel(root, 80, 20)
 
-	// Initial state: selectedIndex should be 0
-	if model.selectedIndex != 0 {
-		t.Errorf("Expected initial selectedIndex to be 0, got %d", model.selectedIndex)
+	// Initial state: selectedIndex should be 1 (skips empty root node at index 0)
+	if model.selectedIndex != 1 {
+		t.Errorf("Expected initial selectedIndex to be 1 (skips root), got %d", model.selectedIndex)
 	}
 
 	// Move down
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
-	if model.selectedIndex != 1 {
-		t.Errorf("Expected selectedIndex to be 1 after 'j', got %d", model.selectedIndex)
+	if model.selectedIndex != 2 {
+		t.Errorf("Expected selectedIndex to be 2 after 'j', got %d", model.selectedIndex)
 	}
 
 	// Move down again
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
-	if model.selectedIndex != 2 {
-		t.Errorf("Expected selectedIndex to be 2 after second 'j', got %d", model.selectedIndex)
+	if model.selectedIndex != 3 {
+		t.Errorf("Expected selectedIndex to be 3 after second 'j', got %d", model.selectedIndex)
 	}
 
 	// Move up
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}})
-	if model.selectedIndex != 1 {
-		t.Errorf("Expected selectedIndex to be 1 after 'k', got %d", model.selectedIndex)
+	if model.selectedIndex != 2 {
+		t.Errorf("Expected selectedIndex to be 2 after 'k', got %d", model.selectedIndex)
 	}
 
 	// Test arrow keys
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyDown})
-	if model.selectedIndex != 2 {
-		t.Errorf("Expected selectedIndex to be 2 after Down arrow, got %d", model.selectedIndex)
+	if model.selectedIndex != 3 {
+		t.Errorf("Expected selectedIndex to be 3 after Down arrow, got %d", model.selectedIndex)
 	}
 
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyUp})
-	if model.selectedIndex != 1 {
-		t.Errorf("Expected selectedIndex to be 1 after Up arrow, got %d", model.selectedIndex)
+	if model.selectedIndex != 2 {
+		t.Errorf("Expected selectedIndex to be 2 after Up arrow, got %d", model.selectedIndex)
 	}
 }
 
@@ -137,8 +137,9 @@ func TestTreeModel_JumpToTopBottom(t *testing.T) {
 
 	// Jump to top with 'g'
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
-	if model.selectedIndex != 0 {
-		t.Errorf("Expected selectedIndex to be 0 after 'g', got %d", model.selectedIndex)
+	// Should jump to index 1 (skips empty root at index 0)
+	if model.selectedIndex != 1 {
+		t.Errorf("Expected selectedIndex to be 1 after 'g' (skips root), got %d", model.selectedIndex)
 	}
 
 	// Jump to bottom with 'G'
@@ -181,9 +182,9 @@ func TestTreeModel_SelectionTracking(t *testing.T) {
 		}
 	}
 
-	// Should be at top
-	if model.selectedIndex != 0 {
-		t.Errorf("Expected selectedIndex to be 0 after navigating up beyond bounds, got %d", model.selectedIndex)
+	// Should be at top (index 1, skips empty root at index 0)
+	if model.selectedIndex != 1 {
+		t.Errorf("Expected selectedIndex to be 1 after navigating up beyond bounds (skips root), got %d", model.selectedIndex)
 	}
 }
 
@@ -216,8 +217,9 @@ func TestTreeModel_ViewportScrolling(t *testing.T) {
 	model, _ = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
 
 	// Check that viewport scrolled back to top
-	if model.viewport.YOffset != 0 {
-		t.Errorf("Expected viewport yOffset to be 0 after jumping to top, got %d", model.viewport.YOffset)
+	// YOffset should be 1 because we skip the root node (selectedIndex = 1)
+	if model.viewport.YOffset != 1 {
+		t.Errorf("Expected viewport yOffset to be 1 after jumping to top (skips root), got %d", model.viewport.YOffset)
 	}
 }
 

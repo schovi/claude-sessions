@@ -39,23 +39,35 @@ func FindClaudeHome() (string, error) {
 
 // DecodeProjectPath converts an encoded directory name back to a filesystem path
 // Example: "-Users-schovi-project" -> "/Users/schovi/project"
-// The encoding uses single dash as path separator, but preserves existing dashes
-// by using double dashes (e.g., "my-project" becomes "my--project")
+// Example: "-Users-schovi--config" -> "/Users/schovi/.config"
+//
+// Claude's encoding scheme:
+// - Path separators (/) are encoded as single dashes (-)
+// - Dots (.) in directory names are encoded as double dashes (--)
+// - Dashes (-) in directory names are also encoded as single dashes (-)
+//
+// NOTE: This means dashes and slashes are indistinguishable in the encoding!
+// For accurate paths, use the cwd field from session files instead of decoding.
 func DecodeProjectPath(encodedName string) string {
 	// Remove leading dash
 	if strings.HasPrefix(encodedName, "-") {
 		encodedName = encodedName[1:]
 	}
 
-	// First, replace double dashes with a placeholder to preserve them
-	placeholder := "\x00"
+	// Use a placeholder to preserve dots during transformation
+	// Double dash (--) represents a dot at the start of a path segment
+	// Example: "-Users-schovi--config" → "/Users/schovi/.config"
+	const placeholder = "\x00DOT\x00"
+
+	// First, replace double dashes with placeholder
+	// This represents a slash followed by a dot (like /.config)
 	encodedName = strings.ReplaceAll(encodedName, "--", placeholder)
 
 	// Replace single dashes with slashes (path separators)
-	result := strings.ReplaceAll(encodedName, "-", "/")
+	encodedName = strings.ReplaceAll(encodedName, "-", "/")
 
-	// Restore double dashes as single dashes (original dashes in names)
-	result = strings.ReplaceAll(result, placeholder, "-")
+	// Finally, replace placeholder with "/." (slash + dot)
+	result := strings.ReplaceAll(encodedName, placeholder, "/.")
 
 	return "/" + result
 }

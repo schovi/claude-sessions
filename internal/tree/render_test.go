@@ -177,3 +177,247 @@ func TestRenderNodeTruncation(t *testing.T) {
 		t.Error("Expected ellipsis in truncated output")
 	}
 }
+
+// TestTreeRenderingConsistency tests that tree rendering produces clean, consistent output
+// This reproduces the actual user's tree structure to catch rendering bugs
+func TestTreeRenderingConsistency(t *testing.T) {
+	// Build a realistic tree structure similar to what the user sees
+	root := &TreeNode{
+		Name:       "",
+		Path:       "",
+		Depth:      0,
+		IsExpanded: true,
+		Children:   []*TreeNode{},
+	}
+
+	users := &TreeNode{
+		Name:       "Users",
+		Path:       "/Users",
+		Depth:      1,
+		IsExpanded: true,
+		Parent:     root,
+		Children:   []*TreeNode{},
+	}
+	root.Children = append(root.Children, users)
+
+	schovi := &TreeNode{
+		Name:       "schovi",
+		Path:       "/Users/schovi",
+		Depth:      2,
+		IsExpanded: true,
+		Parent:     users,
+		Children:   []*TreeNode{},
+	}
+	users.Children = append(users.Children, schovi)
+
+	// Add .config as first child
+	config := &TreeNode{
+		Name:         ".config",
+		Path:         "/Users/schovi/.config",
+		Depth:        3,
+		IsExpanded:   false,
+		Parent:       schovi,
+		Children:     []*TreeNode{},
+		SessionCount: 1,
+	}
+	schovi.Children = append(schovi.Children, config)
+
+	// Add work as second child (expanded)
+	work := &TreeNode{
+		Name:       "work",
+		Path:       "/Users/schovi/work",
+		Depth:      3,
+		IsExpanded: true,
+		Parent:     schovi,
+		Children:   []*TreeNode{},
+	}
+	schovi.Children = append(schovi.Children, work)
+
+	// Add children under work
+	activejob := &TreeNode{
+		Name:         "activejob-temporal-2",
+		Path:         "/Users/schovi/work/activejob-temporal-2",
+		Depth:        4,
+		IsExpanded:   false,
+		Parent:       work,
+		Children:     []*TreeNode{},
+		SessionCount: 2,
+	}
+	work.Children = append(work.Children, activejob)
+
+	gameoflife := &TreeNode{
+		Name:         "gameoflife",
+		Path:         "/Users/schovi/work/gameoflife",
+		Depth:        4,
+		IsExpanded:   false,
+		Parent:       work,
+		Children:     []*TreeNode{},
+		SessionCount: 1,
+	}
+	work.Children = append(work.Children, gameoflife)
+
+	// Add productboard as third child under schovi
+	productboard := &TreeNode{
+		Name:       "productboard",
+		Path:       "/Users/schovi/productboard",
+		Depth:      3,
+		IsExpanded: true,
+		Parent:     schovi,
+		Children:   []*TreeNode{},
+	}
+	schovi.Children = append(schovi.Children, productboard)
+
+	pbArch := &TreeNode{
+		Name:         "pb-architecture",
+		Path:         "/Users/schovi/productboard/pb-architecture",
+		Depth:        4,
+		IsExpanded:   false,
+		Parent:       productboard,
+		Children:     []*TreeNode{},
+		SessionCount: 3,
+	}
+	productboard.Children = append(productboard.Children, pbArch)
+
+	// Render the tree
+	output := RenderTree(root, nil, 120)
+	lines := strings.Split(output, "\n")
+
+	t.Logf("Rendered tree output:\n%s\n", output)
+
+	// Verify output doesn't have rendering issues
+	for i, line := range lines {
+		stripped := stripAnsiCodes(line)
+
+		t.Logf("Line %d: %q (stripped: %q)", i, line, stripped)
+
+		// Check 1: No blank lines (lines with only whitespace/tree chars)
+		trimmed := strings.TrimSpace(stripped)
+		if trimmed == "" || trimmed == "│" {
+			t.Errorf("Line %d is blank or contains only tree characters: %q (stripped: %q)", i, line, stripped)
+		}
+
+		// Check 2: No double vertical bars (│ │) - this indicates wrong indentation
+		if strings.Contains(stripped, "│ │") {
+			t.Errorf("Line %d contains double vertical bars (wrong indentation): %q", i, stripped)
+		}
+
+		// Check 3: Every line should have a node name (after tree chars and expand indicator)
+		// Valid structure: [tree chars] [expand indicator] [node name]
+		hasNodeName := strings.Contains(stripped, "Users") ||
+			strings.Contains(stripped, "schovi") ||
+			strings.Contains(stripped, ".config") ||
+			strings.Contains(stripped, "work") ||
+			strings.Contains(stripped, "activejob") ||
+			strings.Contains(stripped, "gameoflife") ||
+			strings.Contains(stripped, "productboard") ||
+			strings.Contains(stripped, "pb-architecture")
+
+		if !hasNodeName {
+			t.Errorf("Line %d doesn't contain a node name: %q", i, stripped)
+		}
+	}
+
+	// Expected structure (without ANSI codes):
+	// └ ▼ Users
+	//   └ ▼ schovi
+	//     ├   .config [1]
+	//     ├ ▼ work
+	//     │ ├   activejob-temporal-2 [2]
+	//     │ └   gameoflife [1]
+	//     └ ▼ productboard
+	//       └   pb-architecture [3]
+
+	// Verify specific patterns
+	expectedPatterns := []string{
+		"└ ▼ Users",
+		"└ ▼ schovi",
+		"├   .config",
+		"├ ▼ work",
+		"│ ├   activejob-temporal-2",
+		"│ └   gameoflife",
+		"└ ▼ productboard",
+		"└   pb-architecture",
+	}
+
+	for _, pattern := range expectedPatterns {
+		found := false
+		for _, line := range lines {
+			stripped := stripAnsiCodes(line)
+			if strings.Contains(stripped, pattern) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("Expected pattern not found: %q\nFull output:\n%s", pattern, output)
+		}
+	}
+}
+
+// TestIsLastChildOfParent tests the helper function
+func TestIsLastChildOfParent(t *testing.T) {
+	parent := &TreeNode{
+		Name:     "parent",
+		Children: []*TreeNode{},
+	}
+
+	child1 := &TreeNode{
+		Name:   "child1",
+		Parent: parent,
+	}
+	child2 := &TreeNode{
+		Name:   "child2",
+		Parent: parent,
+	}
+	child3 := &TreeNode{
+		Name:   "child3",
+		Parent: parent,
+	}
+
+	parent.Children = []*TreeNode{child1, child2, child3}
+
+	if isLastChildOfParent(child1) {
+		t.Error("child1 should not be last child")
+	}
+	if isLastChildOfParent(child2) {
+		t.Error("child2 should not be last child")
+	}
+	if !isLastChildOfParent(child3) {
+		t.Error("child3 should be last child")
+	}
+
+	// Test node with no parent
+	rootNode := &TreeNode{
+		Name:   "root",
+		Parent: nil,
+	}
+	if !isLastChildOfParent(rootNode) {
+		t.Error("Root node should be considered last child")
+	}
+}
+
+// TestGetAncestors tests the ancestor chain calculation
+func TestGetAncestors(t *testing.T) {
+	// Build chain: root -> a -> b -> c
+	root := &TreeNode{Name: "root", Depth: 0}
+	a := &TreeNode{Name: "a", Depth: 1, Parent: root}
+	b := &TreeNode{Name: "b", Depth: 2, Parent: a}
+	c := &TreeNode{Name: "c", Depth: 3, Parent: b}
+
+	root.Children = []*TreeNode{a}
+	a.Children = []*TreeNode{b}
+	b.Children = []*TreeNode{c}
+
+	ancestors := getAncestors(c)
+
+	expectedNames := []string{"root", "a", "b", "c"}
+	if len(ancestors) != len(expectedNames) {
+		t.Fatalf("Expected %d ancestors, got %d", len(expectedNames), len(ancestors))
+	}
+
+	for i, expected := range expectedNames {
+		if ancestors[i].Name != expected {
+			t.Errorf("Ancestor %d: expected %q, got %q", i, expected, ancestors[i].Name)
+		}
+	}
+}

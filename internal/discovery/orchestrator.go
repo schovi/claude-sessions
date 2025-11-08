@@ -112,15 +112,24 @@ func DiscoverAllSessions() (*models.Registry, *models.Settings, *DiscoveryStats,
 		go func(encoded string) {
 			defer wg.Done()
 
-			// Decode project path
-			projectPath := DecodeProjectPath(encoded)
 			projectDir := filepath.Join(claudeHome, "projects", encoded)
 
 			// Parse all sessions in this project
 			sessions, err := ParseProjectSessions(projectDir)
 			if err != nil {
-				log.Printf("Warning: failed to parse sessions for project %s: %v", projectPath, err)
+				log.Printf("Warning: failed to parse sessions for project %s: %v", encoded, err)
 				return
+			}
+
+			// Determine project path from first session's cwd
+			// This is more reliable than decoding the directory name,
+			// because Claude's encoding doesn't preserve dashes vs slashes
+			projectPath := DecodeProjectPath(encoded) // fallback
+			for _, session := range sessions {
+				if session.Cwd != "" {
+					projectPath = session.Cwd
+					break
+				}
 			}
 
 			// Set project path for each session
